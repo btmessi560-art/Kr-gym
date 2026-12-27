@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KR GYM</title>
+<meta name="claude:search" content="Bilingual Arabic and English gym website with a 3D dumbbell, a searchable equipment library with animated exercise figures, a meal notepad and a weekly workout planner.">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Montserrat:ital,wght@0,400;0,700;1,900&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:#0B1120;color:#fff;font-family:Montserrat,Cairo,sans-serif}[dir=rtl] body{font-family:Cairo,sans-serif}
+.logo{font:italic 900 1.7rem Montserrat,sans-serif;background:linear-gradient(90deg,#3b8de0 45%,#e0105f 55%);-webkit-background-clip:text;color:transparent}.logo:hover{filter:drop-shadow(0 0 8px #EDBB00)}
+.stripes{height:6px;background:repeating-linear-gradient(90deg,#004D98 0 48px,#A50044 48px 96px)}
+.glass{background:#ffffff0d;border:1px solid #ffffff1f;border-radius:14px;backdrop-filter:blur(8px)}
+.btn{background:#ffffff12;border-radius:8px;padding:.45rem .9rem;font-weight:700}.btn:hover{box-shadow:0 0 12px #EDBB0088}.on{background:#EDBB00;color:#0B1120}
+input,select{background:#121c33;border:1px solid #ffffff2a;border-radius:8px;padding:.5rem;min-width:0;width:100%}
+h2{font-size:1.8rem;font-weight:900;margin:3rem 0 1rem;border-inline-start:6px solid #A50044;padding-inline-start:.7rem}
+svg{direction:ltr}
+</style></head><body>
+<header class="sticky z-10 bg-[#0B1120]" style="top:env(safe-area-inset-top,0px)"><nav class="max-w-6xl mx-auto flex items-center gap-4 p-3"><span class="logo">KR GYM</span><div id="nav" class="flex gap-3 text-sm flex-1 justify-center"></div><button id="lang" class="btn"></button></nav><div class="stripes"></div></header>
+<main class="max-w-6xl mx-auto px-4 pb-16">
+<section class="grid md:grid-cols-2 items-center gap-4 pt-8"><div><h1 id="h1" class="text-4xl md:text-6xl font-black leading-tight"></h1><p id="sub" class="my-4 text-slate-300"></p><a href="#lib" id="go" class="btn on inline-block"></a></div><div id="hero" class="h-80 md:h-[26rem] cursor-grab" style="touch-action:pan-y"></div></section>
+<h2 id="lib"></h2><input id="q"><div id="cats" class="flex flex-wrap gap-2 my-3 text-sm"></div><p id="count" class="text-slate-400 mb-2 text-sm"></p><div id="grid" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+<h2 id="diet"></h2><div class="glass p-4"><form id="mf" class="grid grid-cols-2 md:grid-cols-4 gap-2"></form><div id="meals" class="my-3"></div><div id="tot" class="font-bold text-[#EDBB00]"></div><div id="water" class="flex flex-wrap items-center gap-2 mt-3"></div></div>
+<h2 id="plan"></h2><div id="planner" class="glass p-4"></div>
+</main>
+<dialog id="dlg" class="glass text-white w-[94vw] max-w-2xl p-5 !bg-[#111b30] backdrop:bg-black/70"></dialog>
+<script>
+// Put your own clips here: MEDIA['Leg Extension']='videos/leg-ext.mp4' (or .gif)
+const MEDIA={};
+let L=0;const t=s=>s.split('|')[L?1:0]||s,$=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+L=load('kr-lang',0);
+// pose: head, shoulder, elbow, hand, hip, knee, foot (x,y)
+const A={
+bench:['20 58 30 62 40 76 38 56 60 66 74 62 76 88','20 58 30 62 33 44 36 26 60 66 74 62 76 88'],
+over:['50 18 50 30 62 42 58 28 50 58 52 74 52 92','50 18 50 30 54 16 54 3 50 58 52 74 52 92'],
+pull:['44 26 46 38 56 24 64 8 46 66 66 68 68 90','42 28 44 40 34 56 50 38 46 66 66 68 68 90'],
+row:['40 26 40 38 54 46 72 46 40 66 60 62 76 80','34 26 36 38 26 52 44 50 40 66 60 62 76 80'],
+hinge:['74 46 64 50 64 64 64 78 40 52 46 72 42 92','46 14 46 26 48 42 50 56 44 54 46 74 42 92'],
+squat:['48 14 46 26 54 36 46 28 46 54 48 74 46 92','58 36 52 46 60 56 52 48 32 68 56 70 46 92'],
+curl:['50 16 50 28 50 44 58 58 50 56 52 74 52 92','50 16 50 28 50 44 58 28 50 56 52 74 52 92'],
+push:['50 16 48 28 50 44 64 34 48 56 50 74 50 92','50 16 48 28 50 44 54 60 48 56 50 74 50 92'],
+raise:['50 16 50 28 52 42 54 56 50 56 52 74 52 92','50 16 50 28 66 28 80 28 50 56 52 74 52 92'],
+legx:['36 20 36 32 40 46 46 58 36 60 60 62 60 86','36 20 36 32 40 46 46 58 36 60 60 62 86 58'],
+calf:['50 20 50 32 56 44 52 32 50 58 50 74 50 90','50 12 50 24 56 36 52 24 50 50 50 66 50 84'],
+core:['16 76 28 76 34 66 24 70 52 80 68 62 80 82','34 50 40 60 50 62 36 54 52 80 68 62 80 82'],
+thrust:['18 52 26 60 38 68 50 76 48 82 68 64 72 90','18 52 26 60 40 62 52 58 50 60 72 62 72 90'],
+run:['52 16 50 28 60 40 68 32 46 56 64 70 62 90','52 18 50 30 40 42 32 52 46 58 46 76 28 82']};
+// type: muscles(primary), secondary, how, mistake, sets
+const P={
+bench:['Chest|الصدر','Triceps, front delts|الترايسبس والكتف الأمامي','Retract shoulder blades, feet flat. Lower to mid chest inhaling, press up exhaling.|اسحب لوحي الكتف للخلف وثبّت قدميك. انزل لمنتصف الصدر مع الشهيق وادفع مع الزفير.','Bouncing the bar or flaring elbows to 90°.|ارتداد البار على الصدر أو فتح الكوعين 90 درجة.','4 × 8–12'],
+over:['Shoulders|الأكتاف','Triceps, traps|الترايسبس والترابيس','Set seat so handles start at shoulder height. Brace abs, press overhead, lower under control.|اضبط المقعد ليبدأ المقبض عند الكتف. شد البطن وادفع لأعلى مع الزفير وانزل بتحكم.','Arching the lower back.|تقويس أسفل الظهر.','4 × 8–12'],
+pull:['Lats|عضلة الظهر العريضة','Biceps, mid back|الباي ووسط الظهر','Lock thighs, grip wider than shoulders. Drive elbows down exhaling, return slowly.|ثبّت الفخذين وامسك أوسع من الكتفين. اسحب بالكوعين لأسفل مع الزفير وارجع ببطء.','Swinging the body or pulling behind the neck.|المرجحة أو السحب خلف الرقبة.','4 × 10–12'],
+row:['Mid back|وسط الظهر','Lats, biceps|المجنص والباي','Chest up, neutral spine. Pull to the lower ribs and squeeze the shoulder blades.|الصدر مرفوع والظهر مستقيم. اسحب نحو أسفل الضلوع واعصر لوحي الكتف.','Rounding the back or using momentum.|تدوير الظهر أو استخدام الدفع.','4 × 8–12'],
+hinge:['Hamstrings, glutes|خلفية الفخذ والأرداف','Lower back|أسفل الظهر','Hinge at the hips with a flat back, weight close. Inhale and brace, stand by driving hips forward.|اثنِ من الحوض بظهر مستقيم والوزن قريب. خذ نفساً وشد الجذع ثم ادفع الحوض للأمام.','Rounding the spine.|تقوس العمود الفقري.','3 × 6–10'],
+squat:['Quads, glutes|أمامية الفخذ والأرداف','Hamstrings, core|الخلفية والجذع','Feet shoulder width. Inhale, sit down with knees following toes, drive up exhaling.|القدمان بعرض الكتفين. انزل مع الشهيق والركبتان باتجاه الأصابع، واصعد مع الزفير.','Knees caving in or heels lifting.|دخول الركبتين للداخل أو رفع الكعبين.','4 × 8–12'],
+curl:['Biceps|الباي','Forearms|الساعدين','Elbows fixed by your sides. Curl up exhaling, lower for 2–3 seconds.|ثبّت الكوعين بجانبك. ارفع مع الزفير وانزل خلال ٢-٣ ثوان.','Swinging the torso.|مرجحة الجذع.','3 × 10–12'],
+push:['Triceps|الترايسبس','Forearms|الساعدين','Elbows tucked. Extend fully exhaling, return to 90°.|الكوعان ملاصقان. افرد بالكامل مع الزفير وارجع حتى 90 درجة.','Elbows drifting or flaring.|تحرك الكوعين أو فتحهما.','3 × 10–15'],
+raise:['Side and rear delts|الكتف الجانبي والخلفي','Traps|الترابيس','Light weight, soft elbows. Lift to shoulder height, lower slowly.|وزن خفيف وكوع مثني قليلاً. ارفع لمستوى الكتف وانزل ببطء.','Going too heavy and shrugging.|وزن ثقيل ورفع الترابيس.','3 × 12–15'],
+legx:['Knee muscles|عضلات حول الركبة','Calves|السمانة','Align knee with the machine pivot, pad above the ankle. Move smoothly and pause.|حاذِ الركبة مع محور الجهاز والوسادة فوق الكاحل. تحرك بسلاسة وتوقف لحظة.','Kicking the weight or lifting hips.|ركل الوزن أو رفع الحوض.','3 × 12–15'],
+calf:['Calves|السمانة','Ankles|الكاحل','Full stretch at the bottom, rise on toes, hold one second.|تمدد كامل بالأسفل ثم ارتفع على الأمشاط وثبّت ثانية.','Bouncing with half range.|الارتداد بمدى ناقص.','4 × 12–20'],
+core:['Abs|البطن','Hip flexors, obliques|مثنيات الحوض والجوانب','Curl or turn the trunk with control. Exhale as you contract.|حرّك الجذع بتحكم وأخرج الزفير مع الانقباض.','Pulling the neck or using momentum.|شد الرقبة أو المرجحة.','3 × 12–20'],
+thrust:['Glutes|الأرداف','Hamstrings|خلفية الفخذ','Upper back on the pad. Drive through heels until hips are level, squeeze.|أعلى الظهر على المسند. ادفع بالكعبين حتى يستوي الحوض واعصر.','Over-arching the lower back.|المبالغة في تقويس الظهر.','4 × 8–12'],
+run:['Heart and lungs|القلب والرئتين','Whole body|الجسم كله','Warm up 5 minutes, keep tall posture and steady breathing, cool down.|سخّن ٥ دقائق وحافظ على استقامتك وتنفسك المنتظم ثم هدّئ تدريجياً.','Sprinting cold or leaning on the handles.|السرعة بدون تسخين أو الاتكاء على المقابض.','20–30 min|٢٠-٣٠ دقيقة']};
+const C=['Chest|الصدر','Back|الظهر','Legs & glutes|الأرجل والأرداف','Shoulders|الأكتاف','Arms|الذراعين','Core|البطن','Cardio|الكارديو','Free weights|الأوزان والأدوات'];
+// name|arabic|type, grouped by category
+const D=[
+`Flat Barbell Bench|بنش مستوي بار|bench;Incline Barbell Bench|بنش عالي بار|bench;Decline Bench|بنش منخفض|bench;Flat Dumbbell Bench|بنش دمبل مستوي|bench;Incline Dumbbell Bench|بنش دمبل عالي|bench;Chest Press Machine|جهاز ضغط الصدر|bench;Incline Chest Press|ضغط صدر عالي|bench;Pec Deck / Butterfly|جهاز الفراشة|bench;Cable Crossover High|كروس أوفر علوي|bench;Cable Crossover Mid|كروس أوفر وسط|bench;Cable Crossover Low|كروس أوفر سفلي|bench;Dips Station|جهاز المتوازي|push`,
+`Lat Pulldown|سحب عالي|pull;Seated Cable Row|سحب أرضي|row;T-Bar Row|تي بار|row;Bent-Over Barbell Row|تجديف بالبار|row;Pull-Up Bar|عقلة|pull;Assisted Pull-Up|عقلة بمساعدة|pull;Deadlift Platform|منصة الرفعة المميتة|hinge;Hyperextension Bench|جهاز قطنية|hinge;Straight-Arm Pulldown|سحب بذراع مستقيمة|pull;Reverse Pec Deck|فراشة عكسية|raise`,
+`Squat Rack / Power Cage|قفص السكوات|squat;Smith Machine|جهاز سميث|squat;45° Leg Press|ضغط الأرجل 45|squat;Hack Squat|هاك سكوات|squat;Leg Extension|رفرفة أمامي|legx;Seated Leg Curl|رفرفة خلفي جالس|legx;Lying Leg Curl|رفرفة خلفي نائم|legx;Standing Calf Raise|سمانة واقف|calf;Seated Calf Raise|سمانة جالس|calf;Hip Abductor|جهاز الفخذ الخارجي|thrust;Hip Adductor|جهاز الضامة|thrust;Hip Thrust / Glute Bridge|هيب ثرست|thrust`,
+`Shoulder Press Machine|جهاز ضغط الكتف|over;Military Press Rack|ضغط عسكري|over;Lateral Raise Machine|جهاز رفرفة جانبي|raise;Rear Delt Machine|جهاز الكتف الخلفي|raise;Upright Row Cable|سحب للذقن|raise;Shrugs / Trap Bar|ترابيس|raise`,
+`Preacher Curl Bench|ارتكاز باي|curl;Cable Bicep Curl|باي كابل|curl;EZ-Bar Rack|حامل بار زجزاج|curl;Tricep Pushdown|تراي دفع لأسفل|push;Overhead Tricep Extension|تراي خلف الرأس|push;Dip Assist Machine|متوازي بمساعدة|push;Wrist Curl Bench|بنش الساعد|curl`,
+`Ab Crunch Machine|جهاز البطن|core;Decline Sit-Up Bench|بنش بطن مائل|core;Captain's Chair|كرسي رفع الأرجل|core;Roman Chair|الكرسي الروماني|core;Russian Twist Mat|روسيان تويست|core;Cable Woodchopper|الحطّاب بالكابل|core`,
+`Treadmill|المشاية|run;Elliptical|الإليبتيكال|run;Stationary Bike|العجلة الثابتة|run;Spin Bike|عجلة سبين|run;Rowing Machine|جهاز التجديف|run;StairMaster|جهاز السلالم|run;Assault Air Bike|العجلة الهوائية|run;Battle Ropes|حبال المقاومة الثقيلة|run;SkiErg|جهاز التزلج|run`,
+`Dumbbell Rack 2.5–60kg|رف الدمبلز|curl;Kettlebells|كيتل بل|hinge;Olympic Barbells|بار أولمبي|hinge;Bumper Plates|طارات مطاطية|hinge;Plyo Boxes|صناديق القفز|squat;Resistance Bands|أساتك المقاومة|row;Medicine Balls|كرة طبية|core;Foam Rollers|فوم رولر|core`];
+const E=D.flatMap((s,c)=>s.split(';').map(x=>{const[en,ar,k]=x.split('|');return{c,en,ar,k,n:en+'|'+ar}}));
+// per-machine corrections
+const O={'Leg Extension':['Quadriceps|الفخذ الأمامي'],'Seated Leg Curl':['Hamstrings|خلفية الفخذ'],'Lying Leg Curl':['Hamstrings|خلفية الفخذ'],'Hip Abductor':['Outer hips|الأرداف الجانبية','', 'Sit back, push knees outward, return slowly.|اسند ظهرك وادفع ركبتيك للخارج وارجع ببطء.'],'Hip Adductor':['Inner thighs|الفخذ الداخلي','','Sit back, squeeze knees together, return slowly.|اسند ظهرك وضم ركبتيك وارجع ببطء.'],'Wrist Curl Bench':['Forearms|الساعدين','','Forearms on the bench, move only the wrists.|ساعداك على البنش وحرّك الرسغ فقط.'],'Shrugs / Trap Bar':['Traps|الترابيس','','Shrug straight up, pause, lower slowly. No rolling.|ارفع كتفيك لأعلى مباشرة وتوقف ثم انزل ببطء دون تدوير.'],'Foam Rollers':['Recovery|الاستشفاء','','Roll slowly over the muscle, not on joints or lower back.|مرّر العضلة ببطء وتجنب المفاصل وأسفل الظهر.'],'Pec Deck / Butterfly':['','','Seat so handles are at chest height. Bring arms together, open slowly.|اضبط المقعد ليكون المقبض عند الصدر. ضم الذراعين وافتح ببطء.']};
+['High','Mid','Low'].forEach(h=>O['Cable Crossover '+h]=['','','Set the pulleys, step forward, bring hands together with soft elbows, open slowly.|اضبط البكرات وتقدم خطوة وضم يديك بكوع مثني قليلاً وافتح ببطء.']);
+function fig(k){return`<svg viewBox="0 0 100 100" data-k="${k}" class="w-full h-full" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 95H92" stroke="#004D98"/><polyline/><polyline/><circle r="6" fill="#fff" stroke="none"/><circle r="5" stroke="#EDBB00"/></svg>`}
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function anim(ms){const m=still?.5:(1-Math.cos(ms/600))/2;document.querySelectorAll('svg[data-k]').forEach(s=>{const[a,b]=A[s.dataset.k].map(x=>x.split(' ').map(Number)),p=a.map((v,i)=>v+(b[i]-v)*m),[,l,l2,c,w]=s.children;l.setAttribute('points',[2,3,4,5,6,7].map(i=>p[i]).join(' '));l2.setAttribute('points',[2,3,8,9,10,11,12,13].map(i=>p[i]).join(' '));c.setAttribute('cx',p[0]);c.setAttribute('cy',p[1]);const f=['legx','calf'].includes(s.dataset.k)?12:s.dataset.k=='thrust'?8:6;w.setAttribute('cx',p[f]);w.setAttribute('cy',p[f+1])});requestAnimationFrame(anim)}
+let cat=-1;
+function grid(){const q=$('q').value.trim().toLowerCase(),r=E.filter(e=>(cat<0||e.c==cat)&&(e.n+C[e.c]).toLowerCase().includes(q));$('count').textContent=r.length+t(' items| جهاز وأداة');$('grid').innerHTML=r.map(e=>`<button class="glass p-3 text-start hover:border-[#EDBB00]" data-i="${E.indexOf(e)}"><div class="h-28">${fig(e.k)}</div><b class="block text-sm">${t(e.n)}</b><small class="text-slate-400">${t(C[e.c])}</small></button>`).join('')||t('No match. Try another word.|لا توجد نتائج. جرّب كلمة أخرى.');
+$('cats').innerHTML=['All|الكل',...C].map((c,i)=>`<button class="btn ${cat==i-1?'on':''}" data-c="${i-1}">${t(c)}</button>`).join('')}
+$('cats').onclick=e=>{if(e.target.dataset.c){cat=+e.target.dataset.c;grid()}};$('q').oninput=grid;
+$('grid').onclick=ev=>{const b=ev.target.closest('[data-i]');if(!b)return;const e=E[b.dataset.i],p=P[e.k],o=O[e.en]||[],m=MEDIA[e.en],row=(h,v)=>`<p class="mt-3"><b class="text-[#EDBB00]">${t(h)}</b><br>${t(v)}</p>`;
+$('dlg').innerHTML=`<div class="flex justify-between gap-3"><h3 class="text-xl font-black">${t(e.n)}</h3><button class="btn" onclick="dlg.close()">✕</button></div><div class="h-56 mt-3 bg-black/30 rounded-xl">${m?(/mp4|webm/.test(m)?`<video src="${m}" autoplay loop muted playsinline class="h-full mx-auto"></video>`:`<img src="${m}" class="h-full mx-auto">`):fig(e.k)}</div><p class="text-xs text-slate-400">${t('Simplified movement illustration, not machine-exact.|رسم توضيحي مبسط للحركة وليس مطابقاً لشكل الجهاز.')}</p>`+row('Primary muscles|العضلات الأساسية',o[0]||p[0])+(o[0]?'':row('Secondary muscles|العضلات المساعدة',p[1]))+row('How to do it|طريقة الأداء',o[2]||p[2])+row('Avoid|أخطاء شائعة',p[3])+row('Sets and reps|المجموعات والتكرارات',p[4]);$('dlg').showModal()};
+const T=['Breakfast|فطار','Lunch|غداء','Dinner|عشاء','Snack|سناك','Pre-workout|قبل التمرين','Post-workout|بعد التمرين'],F=['Calories|السعرات','Protein (g)|بروتين (جم)','Carbs (g)|كارب (جم)','Fats (g)|دهون (جم)'];
+let N=load('kr-diet',{m:[],w:0}),edit=-1,sure=0;const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function diet(){const m=N.m[edit]||{t:0,n:'',v:[]};$('mf').innerHTML=`<select name="t">${T.map((x,i)=>`<option value="${i}" ${i==m.t?'selected':''}>${t(x)}</option>`).join('')}</select><input name="n" required value="${esc(m.n)}" placeholder="${t('Food|اسم الأكلة')}">`+F.map((f,i)=>`<input type="number" min="0" step="any" name="v${i}" value="${m.v[i]??''}" placeholder="${t(f)}">`).join('')+`<button class="btn on">${t(edit<0?'Add meal|أضف وجبة':'Update meal|حدّث الوجبة')}</button><button type="button" class="btn" id="clr">${t(sure?'Tap again to clear|اضغط مرة أخرى للمسح':'Clear day|امسح اليوم')}</button>`;
+$('meals').innerHTML=N.m.map((x,i)=>`<div class="flex gap-2 items-center border-b border-white/10 py-2"><span class="flex-1"><b>${t(T[x.t])}:</b> ${esc(x.n)} <small class="text-slate-400">${x.v[0]||0} kcal</small></span><button class="btn" data-e="${i}">✎</button><button class="btn" data-d="${i}">🗑</button></div>`).join('')||t('No meals yet. Add your first one above.|لا توجد وجبات بعد. أضف أول وجبة بالأعلى.');
+$('tot').textContent=F.map((f,i)=>t(f)+': '+Math.round(N.m.reduce((s,x)=>s+(+x.v[i]||0),0)*10)/10).join('  |  ');
+$('water').innerHTML=`💧 ${t('Water|المياه')}: <b>${N.w*.25} L</b><button class="btn" data-w="1">+250ml</button><button class="btn" data-w="-1">−</button><button class="btn on" id="sv">${t('Save note|احفظ النوتة')}</button>`;$('clr').onclick=()=>{if(sure){N={m:[],w:0};sure=0;edit=-1;save('kr-diet',N)}else sure=1;diet()}}
+$('mf').onsubmit=e=>{e.preventDefault();const f=e.target.elements,x={t:+f.t.value,n:f.n.value,v:[0,1,2,3].map(i=>f['v'+i].value)};edit<0?N.m.push(x):N.m[edit]=x;edit=-1;save('kr-diet',N);diet()};
+$('meals').onclick=e=>{const d=e.target.dataset;if(d.e){edit=+d.e;diet()}if(d.d){N.m.splice(+d.d,1);edit=-1;save('kr-diet',N);diet()}};
+$('water').onclick=e=>{if(e.target.dataset.w){N.w=Math.max(0,N.w+ +e.target.dataset.w);save('kr-diet',N);diet()}if(e.target.id=='sv'){save('kr-diet',N);e.target.textContent=t('Saved ✓|تم الحفظ ✓')}};
+const W=['Rest|راحة','Push|دفع','Pull|سحب','Legs|أرجل','Upper|علوي','Lower|سفلي','Full body|جسم كامل','Chest|صدر','Back|ظهر','Shoulders|أكتاف','Arms|ذراعين','Core|بطن','Cardio|كارديو'],Days=['Saturday|السبت','Sunday|الأحد','Monday|الاثنين','Tuesday|الثلاثاء','Wednesday|الأربعاء','Thursday|الخميس','Friday|الجمعة'];
+const S={3:[1,0,2,0,3,0,0],4:[4,5,0,4,5,0,0],5:[1,2,3,0,4,5,0],6:[1,2,3,1,2,3,0]};
+let G=load('kr-plan',{n:3,d:S[3].slice(),ok:[]});
+function plan(){const n=G.d.filter(x=>x).length,done=G.d.filter((x,i)=>x&&G.ok[i]).length,pc=n?Math.round(done/n*100):0;$('planner').innerHTML=`<div class="flex flex-wrap gap-2 items-center">${t('Days per week|أيام التمرين')}${[3,4,5,6].map(i=>`<button class="btn ${n==i?'on':''}" data-n="${i}">${i}</button>`).join('')}<button class="btn" data-r="1">${t('New week|أسبوع جديد')}</button></div><div class="h-4 rounded-full bg-white/10 my-4 overflow-hidden"><div class="h-full" style="width:${pc}%;background:linear-gradient(90deg,#004D98,#A50044,#EDBB00)"></div></div><p>${done}/${n} (${pc}%)</p>`+G.d.map((v,i)=>`<div class="grid grid-cols-[1fr_2fr_2rem] gap-2 items-center mt-2"><span>${t(Days[i])}</span><select data-s="${i}">${W.map((w,j)=>`<option value="${j}" ${j==v?'selected':''}>${t(w)}</option>`).join('')}</select><input type="checkbox" class="h-6 accent-[#A50044]" data-k="${i}" aria-label="${t('Done|تم')}" ${G.ok[i]&&v?'checked':''} ${v?'':'disabled'}></div>`).join('');save('kr-plan',G)}
+$('planner').onclick=e=>{const d=e.target.dataset;if(d.n){G={n:+d.n,d:S[d.n].slice(),ok:[]};plan()}if(d.r){G.ok=[];plan()}};
+$('planner').onchange=e=>{const d=e.target.dataset;if(d.s){G.d[d.s]=+e.target.value;G.ok[d.s]=false}if(d.k)G.ok[d.k]=e.target.checked;plan()};
+function ui(){document.documentElement.lang=L?'en':'ar';document.documentElement.dir=L?'ltr':'rtl';$('lang').textContent=L?'عربي':'EN';
+for(const[id,s]of[['h1','Train in your own colors|العب بألوانك'],['sub','Every lift explained, your food logged and your week planned.|اعرف كل تمرين، سجّل أكلك، ورتّب أسبوعك.'],['go','Browse equipment|تصفح الأجهزة'],['lib','Equipment library|مكتبة الأجهزة'],['diet','Diet notepad|نوتة النظام الغذائي'],['plan','Weekly planner|جدول الأسبوع']])$(id).textContent=t(s);
+$('nav').innerHTML=[['lib','Equipment|الأجهزة'],['diet','Diet|التغذية'],['plan','Plan|الجدول']].map(a=>`<a href="#${a[0]}">${t(a[1])}</a>`).join('');$('q').placeholder=t('Search equipment|ابحث عن جهاز');grid();diet();plan()}
+$('lang').onclick=()=>{L=L?0:1;save('kr-lang',L);ui()};ui();requestAnimationFrame(anim);
+try{const h=$('hero'),R=new THREE.WebGLRenderer({antialias:true,alpha:true}),sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,50),g=new THREE.Group();cam.position.z=9;R.setPixelRatio(Math.min(devicePixelRatio,2));h.appendChild(R.domElement);
+const add=(r,len,x,col)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,32),new THREE.MeshStandardMaterial({color:col,metalness:.6,roughness:.3}));m.rotation.z=Math.PI/2;m.position.x=x;g.add(m)};
+add(.2,5,0,0xcccccc);for(const s of[-1,1]){add(1.3,.45,s*1.7,0x004D98);add(1.1,.4,s*2.15,0xA50044);add(.4,.2,s*2.5,0xEDBB00)}
+sc.add(g,new THREE.AmbientLight(0xffffff,.6));const li=new THREE.DirectionalLight(0xffffff,1);li.position.set(2,4,5);sc.add(li);
+let drag=null,ry=.5;h.onpointerdown=e=>drag=e.clientX;onpointerup=()=>drag=null;onpointermove=e=>{if(drag!=null){ry+=(e.clientX-drag)/100;drag=e.clientX}};
+const size=()=>{R.setSize(h.clientWidth,h.clientHeight);cam.aspect=h.clientWidth/h.clientHeight;cam.position.z=cam.aspect<1.2?11:9;cam.updateProjectionMatrix()};addEventListener('resize',size);size();
+(function f(){if(!still&&drag==null)ry+=.006;g.rotation.set(.25,ry,.25);g.position.y=scrollY*.003;R.render(sc,cam);requestAnimationFrame(f)})()}catch(e){$('hero').textContent='🏋️'}
+</script></body></html>

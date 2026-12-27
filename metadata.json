@@ -1,0 +1,6 @@
+{
+  "name": "KR GYM",
+  "description": "Bilingual (Arabic RTL / English LTR) gym companion with 897 real-photo exercises, commercial gym equipment catalog, 3D dumbbell, diet notepad, weekly planner, and Captain KR AI coach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
